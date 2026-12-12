@@ -1,0 +1,919 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Narrator Studio · 多供应商视频分析</title>
+<style>
+
+*{box-sizing:border-box}
+body{--bg:#f7f8fc;
+  --panel:#fff;
+  --ink:#181e33;
+  --muted:#69748a;
+  --line:#e2e6f0;
+  --accent:#5147dc;
+  --tint:#edeeff;
+  --soft:#fafbff;
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font:14px "Segoe UI","Microsoft YaHei",sans-serif}
+
+body.dark{--bg:#111421;
+  --panel:#1a1f30;
+  --ink:#edf0ff;
+  --muted:#a9b2ca;
+  --line:#323950;
+  --accent:#a7a4ff;
+  --tint:#302f55;
+  --soft:#20243b}
+
+
+[hidden] { display:none !important }
+body { line-height:1.55; --error:#bc2935 }
+body.dark { color-scheme:dark; --error:#ff9f99 }
+header { background:var(--panel); border-bottom:1px solid var(--line) }
+.bar, main { max-width:1400px; margin:auto; padding:0 4vw }
+.bar, .row, .brand, .controls, .times { display:flex; align-items:center; flex-wrap:wrap; gap:12px }
+.bar { min-height:68px }
+.brand { font-size:18px; font-weight:700; letter-spacing:-.5px; gap:9px }
+.logo { background:#5549eb; border-radius:10px; display:grid; place-items:center; width:34px; height:34px; color:white }
+.logo svg { width:26px }
+.divider { padding-left:18px; margin-left:6px; border-left:1px solid var(--line) }
+.push { margin-left:auto }
+button,input,textarea { font:inherit; color:inherit }
+button,.button {
+  padding:9px 14px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--panel);
+  cursor:pointer;
+  font-weight:500;
+}
+button:hover,.drag { background:var(--tint); color:var(--accent); border-color:var(--accent) }
+button:disabled { opacity:.5; cursor:default }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.primary { background:#574be5; color:white; border-color:transparent }
+.primary:hover { background:#493fca; color:white }
+main { padding-top:32px; padding-bottom:55px }
+h1,h2,p { margin:0 }
+h1 { font-size:26px; overflow-wrap:anywhere }
+h2 { font-size:18px }
+small,.muted,.divider { font-size:13px; color:var(--muted) }
+.panel,.segment,.recent { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px }
+#home .panel { margin:18px 0 30px }
+.drop {
+  width:100%;
+  padding:50px 12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:24px;
+  background:var(--soft);
+  border:1.5px dashed #a4a7e5;
+}
+.drop.drag { background:var(--tint) }
+.art { width:96px; height:80px }
+.drop span { text-align:left }
+.drop b { display:block; font-size:18px; margin-bottom:7px }
+.drop .button,#back { color:var(--accent) }
+.note { margin-top:15px; font-size:13px; color:var(--muted) }
+#history { display:grid; gap:12px; margin-top:14px }
+.recent { display:flex; align-items:center; gap:15px; text-align:left; padding:16px; overflow-wrap:anywhere }
+.recent small { flex:none }
+.workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(395px,1.1fr); align-items:start; gap:22px; margin-top:20px }
+.preview { min-width:0; position:sticky; top:20px }
+video { display:block; width:100%; aspect-ratio:16/9; max-height:48vh; border-radius:9px; background:#101425; margin-top:14px }
+#track { position:relative; width:100%; height:39px; border-radius:7px; background:var(--bg); margin:16px 0 8px; overflow:hidden }
+#track button { position:absolute; height:100%; padding:0; background:var(--tint); color:var(--accent); border:1px solid var(--panel); overflow:hidden; font-size:12px }
+#track .active { color:white; background:#574be5 }
+#cursor { position:absolute; width:2px; height:100%; background:#ed8844; pointer-events:none }
+.segment { margin-top:12px; padding:15px }
+.segment.active { border-color:var(--accent) }
+.segment button { padding:6px 9px; font-size:13px }
+.times { margin-left:auto; font-size:13px; color:var(--muted); gap:7px }
+input,textarea { background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:6px 8px; color:var(--ink) }
+input { width:90px; margin-left:5px; font-variant-numeric:tabular-nums }
+textarea { display:block; width:100%; padding:10px; line-height:1.7; margin-top:12px; resize:vertical; min-height:76px }
+.error,#saveStatus.warn { color:var(--error); font-size:13px }
+.error:not(:empty) { margin-top:10px }
+#message:not(:empty) { margin-bottom:16px }
+#sourceName { font-size:21px }
+#list { min-width:0 }
+@media(max-width:980px) {
+  .workspace { grid-template-columns:1fr }
+  .preview { position:static }
+  .times { margin-left:0 }
+}
+@media(max-width:650px) {
+  .divider { display:none }
+  .bar,.brand { gap:6px }
+  .brand { font-size:15px }
+  .drop { flex-direction:column; padding:22px 12px; gap:12px }
+  .drop span { text-align:center }
+  .panel,.segment { padding:12px }
+  .recent { flex-wrap:wrap }
+  h1 { font-size:22px }
+  input { width:80px }
+}
+
+.routes { margin-bottom:16px }
+.routes [aria-pressed=true] { background:var(--tint); border-color:var(--accent); color:var(--accent); font-weight:600 }
+.provider { background:var(--soft); border:1px solid var(--line); padding:16px; margin:0 0 14px; border-radius:10px }
+.provider summary { cursor:pointer; color:var(--accent); margin-top:9px }
+.provider p, .provider small { margin-top:8px; display:block; overflow-wrap:anywhere }
+.provider .row { margin-top:10px }
+#capability { color:var(--accent) }
+.summary { margin:10px 0 0; overflow-wrap:anywhere }
+#modeLabel { font-size:13px; font-weight:600; color:var(--accent) }
+.recent { flex-wrap:wrap }
+.settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px; margin-top:14px }
+.setting { padding:14px; border-radius:10px; background:var(--panel); border:1px solid var(--line) }
+.setting strong { display:block; margin-bottom:6px }
+select { font:inherit; background:var(--panel); color:var(--ink); padding:8px; border:1px solid var(--line); border-radius:7px }
+#chosenName { overflow-wrap:anywhere }
+#localPreview video { max-width:460px; max-height:240px; margin:12px auto }
+#selection { padding-top:14px }
+#message { position:sticky; top:0; z-index:5; background:var(--bg) }
+#message:not(:empty) { padding:10px 0 }
+#demo { font-weight:600; color:var(--accent) }
+.routes { flex-wrap:wrap }
+#routeInfo { font-weight:500; color:var(--accent) }
+#routeInfo.warn { color:var(--error) }
+#routeButtons { margin-bottom:6px }
+#transcript { min-height:88px }
+.provider select { max-width:100% }
+#warning { color:var(--error) }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><div class="logo"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M3 11v6m5-11v16m0-16 12 16V6m5 5v6"/></svg></div><span>Narrator Studio</span></div>
+  <span class="divider">解说稿工作台</span>
+  <button class="push" id="theme">夜间模式</button>
+</div></header>
+<main>
+  <div id="message" role="status" class="error"></div>
+  <input type="file" id="file" accept="video/*,.mkv,.mov,.webm" hidden>
+  <section id="home">
+    <h1>我的项目</h1>
+    <div class="panel">
+      <div class="row routes">
+        <button id="native" aria-pressed="true">视频分析</button>
+        <button id="offline" aria-pressed="false">离线样例</button>
+        <span class="push" id="modeLabel"></span>
+      </div>
+      <section class="provider" id="provider">
+        <div class="row">
+          <label>协议　<select id="protocol"></select></label>
+          <label>供应商　<select id="vendor"></select></label>
+          <label>模型　<select id="model"></select></label>
+        </div>
+        <div class="row routes" id="routeButtons">
+          <button data-route="auto" aria-pressed="true">自动选择</button>
+          <button data-route="A" aria-pressed="false">A · 原视频分析</button>
+          <button data-route="B" aria-pressed="false">B · 关键帧分析</button>
+        </div>
+        <small id="destination"></small>
+        <p id="routeInfo" role="status"></p>
+        <div class="settings">
+          <div class="setting">
+            <strong>本机密钥</strong>
+            <span id="keyState" class="muted"></span>
+            <div class="row">
+              <button id="configure">配置 Key</button>
+              <button id="clear" hidden>清除 Key</button>
+            </div>
+            <small>在 Windows 密码框中输入。仅供当前协议和供应商使用，保存在本机后端内存中，退出服务即清除。</small>
+          </div>
+          <div class="setting">
+            <strong>连接与视频能力</strong>
+            <span id="capability" role="status"></span>
+            <div class="row">
+              <button id="probe" disabled>用样片测试真实连接</button>
+              <button id="demo">本地演示</button>
+            </div>
+            <small id="sampleInfo"></small>
+          </div>
+        </div>
+        <details><summary>接入要求与数据处理</summary>
+          <p id="terms"></p>
+          <p>请使用对应供应商的官方 Key。各协议与供应商组合的密钥独立，模型和账号权限需要实际验证。样片检查核对三种颜色的顺序和时间码，结果按密钥和模型分别记录。演示仅使用本地模拟稿。</p>
+          <p>每次确认分析生成独立草稿。重开最近文稿可继续编辑，无需重新调用。</p>
+        </details>
+      </section>
+      <div id="selectionPanel">
+        <div class="row" style="margin:18px 0 10px"><h2>分析自己的视频</h2><small>MP4 或 WebM · ≤ 60 秒 · ≤ 12 MiB</small></div>
+        <div id="selection" hidden>
+          <div id="localPreview"></div>
+          <div id="transcriptPanel" hidden>
+            <label for="transcript">可选 · 粘贴带时间码的 SRT 原声转录</label>
+            <textarea id="transcript" rows="3" placeholder="1&#10;00:00:00,000 --> 00:00:01,500&#10;输入这一段的对白"></textarea>
+            <small id="soundStatus"></small>
+          </div>
+          <div class="row">
+            <strong id="chosenName"></strong>
+            <button id="remove" class="push">移除</button>
+            <button id="analyze" class="primary" disabled>分析所选视频</button>
+          </div>
+        </div>
+      </div>
+      <button id="drop" class="drop">
+        <svg class="art" viewBox="0 0 100 80"><defs><linearGradient id="folder" x2=".4" y2="1"><stop stop-color="#aeaaff"/><stop offset="1" stop-color="#5a53de"/></linearGradient></defs><path fill="#5d58e7" d="M11 15Q11 9 17 9H40L48 17H85Q91 17 91 24V65H11Z"/><rect x="20" y="16" width="59" height="42" rx="5" fill="#dcdfff" transform="rotate(-10 50 40)"/><rect x="22" y="21" width="60" height="43" rx="5" fill="white" transform="rotate(6 50 40)"/><path fill="url(#folder)" d="M6 34Q5 28 11 28H90Q96 28 95 34L89 65Q88 70 81 70H20Q13 70 12 64Z"/><path d="M51 59V39M42 48L51 39L60 48" stroke="white" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+
+        <span><b>拖放视频到这里</b><small>选择文件后可在本机预览</small></span>
+        <span class="button">选择本地视频</span>
+      </button>
+      <p class="note" id="modeNote">离线模式按时长分配固定样例稿，未分析画面或原声。</p>
+    </div>
+    <h2>最近文稿</h2>
+    <div id="history"></div>
+    <p class="note">草稿保存在当前浏览器中。重选原视频可恢复预览，导出 TXT 可单独保存文稿。</p>
+  </section>
+  <section id="editor" hidden>
+    <div class="row">
+      <button id="back">← 项目首页</button>
+      <h1 id="sourceName"></h1>
+      <span id="saveStatus" class="push muted" role="status"></span>
+      <button id="export" class="primary">导出文字稿 TXT</button>
+    </div>
+    <div class="workspace">
+      <div class="panel preview">
+        <div class="row"><h2>视频预览</h2><code id="total" class="push"></code></div>
+        <p id="warning" role="status"></p><div id="previewSlot"></div>
+        <button id="relink" style="margin-top:16px">重新选择原视频</button>
+        <div id="track" aria-label="按片段定位视频"></div>
+        <div class="row muted"><code id="position"></code><span class="push">时间轴</span></div>
+        <p class="note" id="sourceInfo"></p>
+        <p class="note">TXT 按时间顺序保留起止时间和当前文稿。清空某段文字可为原声留白。</p>
+        <div class="error" role="status" id="validation"></div>
+      </div>
+      <div id="list">
+        <div class="row"><h2>分段文稿</h2><small class="push">起止时间以秒为单位，最多三位小数</small></div>
+        <div id="segments"></div>
+      </div>
+    </div>
+  </section>
+</main>
+<template id="segmentTemplate">
+  <article class="segment">
+    <div class="controls">
+      <button class="jump"></button>
+      <div class="times">
+        <label>开始<input inputmode="decimal" data-key="start_ms"></label>
+        <label>结束<input inputmode="decimal" data-key="end_ms"></label>
+      </div>
+    </div>
+    <p class="summary muted" hidden></p>
+    <textarea rows="2" placeholder="留空可保留原声"></textarea>
+    <div class="error"></div>
+  </article>
+</template>
+<script>
+'use strict'
+
+// Domain: milliseconds throughout. The editor can hold invalid strings until corrected.
+const Timeline = {
+  parse(value) {
+    if (!/^\d+(?:\.\d{1,3})?$/.test(value)) return null
+    const ms = Math.round(Number(value) * 1000)
+    return Number.isSafeInteger(ms) ? ms : null
+  },
+
+  stamp(ms) {
+    const pad = n => String(Math.floor(n)).padStart(2, '0')
+    const seconds = Math.floor(ms / 1000)
+    return pad(seconds / 3600) + ':' + pad(seconds / 60 % 60) + ':' +
+      pad(seconds % 60) + '.' + String(ms % 1000).padStart(3, '0')
+  },
+
+  validate(segments, duration) {
+    return segments.map(({start_ms, end_ms}, i) => {
+      if (start_ms === null || end_ms === null) return '请输入非负秒数，最多三位小数。'
+      if (end_ms <= start_ms) return '结束时间须晚于开始时间。'
+      if (end_ms > duration) return '结束时间超出视频时长。'
+      if (i && start_ms < segments[i - 1].end_ms) return '开始时间早于上一段的结束时间。'
+      return ''
+    })
+  }
+}
+
+// Replaceable analysis adapter. It receives only the duration.
+const MockAnalyzer = {
+  analyze(duration) {
+    const script = [
+      '今天，我们从一个简单的问题开始。我们想要解决的，究竟是什么？',
+      '先把过程拆开来看。第一步是理清目标，第二步是找到影响结果的细节。',
+      '接下来，把这些细节放在一起，看看前后的变化。',
+      '最后，回到最初的问题。你会怎样总结这次尝试？'
+    ]
+    const count = Math.min(4, Math.max(1, Math.ceil(duration / 6000)))
+    const boundary = i => Math.round(i * duration / count)
+    return script.slice(0, count).map((narration, i) => ({
+      segment_id: 'sample-' + (i + 1),
+      start_ms: boundary(i),
+      end_ms: boundary(i + 1),
+      visual_summary: '',
+      review_flag: true,
+      narration
+    }))
+  }
+}
+
+const Transcript = {
+  download(project) {
+    const blocks = project.segments.filter(s => s.narration.trim()).map(s =>
+      '[' + Timeline.stamp(s.start_ms) + ' --> ' + Timeline.stamp(s.end_ms) + ']\n' + s.narration
+    )
+    const text = (blocks.join('\n\n') + '\n').replace(/\r?\n/g, '\r\n')
+    const blob = new Blob(['\uFEFF', text], {type:'text/plain;charset=utf-8'})
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = project.name.replace(/\.[^.]+$/, '') + '-解说稿.txt'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }
+}
+
+// Never persist video data or object URLs. Store validated edits by source identity.
+const Drafts = {
+  prefix: 'narrator-studio.v1:',
+  key(file, duration) {
+    return this.prefix + JSON.stringify([file.name, file.size, file.lastModified, duration])
+  },
+  read(key) {
+    const raw = localStorage.getItem(key)
+    if (!raw) return null
+    const saved = JSON.parse(raw)
+    if (!saved.segments?.length || saved.key !== key) throw Error('草稿格式异常。')
+    return saved
+  },
+  save(project) {
+    const previous = this.read(project.key)
+    if (previous && previous.version !== project.version) {
+      throw Error('另一窗口已修改草稿，请先导出当前版本。')
+    }
+    const update = { ...project, version: crypto.randomUUID(), modified: Date.now() }
+    localStorage.setItem(project.key, JSON.stringify(update))
+    Object.assign(project, update)
+  },
+  all() {
+    const projects = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(this.prefix)) projects.push(this.read(key))
+    }
+    return projects.sort((a, b) => b.modified - a.modified)
+  }
+}
+
+const Media = {
+  release(video) {
+    if (!video) return
+    video.pause()
+    URL.revokeObjectURL(video.src)
+    video.removeAttribute('src')
+    video.load()
+    video.remove()
+  },
+  open(file) {
+    const video = document.createElement('video')
+    video.controls = true
+    video.playsInline = true
+    video.preload = 'auto'
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish('读取超时，请重试或换用其他视频。'), 20000)
+      function finish(error) {
+        clearTimeout(timer)
+        video.onloadeddata = video.onerror = null
+        if (error) {
+          Media.release(video)
+          reject(Error(error))
+        } else {
+          resolve(video)
+        }
+      }
+      video.onerror = () => finish('无法播放此文件，请选择有效的 MP4 或 WebM 视频。')
+      video.onloadeddata = () => {
+        const duration = Math.floor(video.duration * 1000)
+        if (!video.videoWidth || !Number.isSafeInteger(duration) || duration < 1) {
+          finish('无法读取画面或时长，请选择有视频轨且时长明确的文件。')
+        } else {
+          finish()
+        }
+      }
+      video.src = URL.createObjectURL(file)
+    })
+  }
+}
+
+const byId = id => document.getElementById(id)
+let project = null
+let video = null
+let unsaved = false
+let busy = false
+let position = 0
+const session = 'SESSION_PLACEHOLDER'
+const backend = location.protocol === 'http:' && location.hostname === '127.0.0.1'
+const providers = backend ? JSON.parse('MODELS_PLACEHOLDER') : {}
+let vendor = 'generate'
+let mode = 'auto'
+const preferences = new Map()
+function route() {
+  return mode === 'auto' ? supportedRoute() : mode
+}
+function supportedRoute() {
+  return providers[vendor]?.routes[byId('model').value]
+}
+function destination() {
+  const info = providers[vendor]
+  return info.upload && supportedRoute() === 'A' ? info.upload + ' → ' + info.endpoint : info.endpoint
+}
+function loadProtocol() {
+  const choices = Object.entries(providers).filter(([,info]) => info.protocol === byId('protocol').value)
+  byId('vendor').replaceChildren(...choices.map(([id,info]) => new Option(info.name,id)))
+  const last = preferences.get(byId('protocol').value)
+  if (last) byId('vendor').value = last
+  loadVendor()
+}
+function updateTranscript() {
+  byId('soundStatus').textContent = byId('transcript').value.trim()
+    ? '将附带所填转录（限 32 KiB），模型不接收原声。'
+    : '未附转录，仅分析画面，未分析原声。'
+}
+function loadVendor() {
+  vendor = byId('vendor').value
+  const info = providers[vendor]
+  connection = {configured:false, revision:'', verified:[]}
+  const names = Object.keys(info.routes)
+  preferences.set(info.protocol, vendor)
+  byId('model').replaceChildren(...names.map(name => new Option(name,name)))
+  byId('model').value = preferences.get(vendor) || names[0]
+  configure('/status')
+}
+const maxBytes = Number('LIMIT_PLACEHOLDER')
+let nativeRoute = false
+let connection = {configured:false, revision:'', verified:[]}
+let selected = null
+
+function refreshControls() {
+  const info = providers[vendor]
+  const compatible = info && supportedRoute() === route()
+  const ready = connection.configured && compatible
+  if (info) {
+    byId('destination').textContent = '官方地址 · ' + destination()
+    byId('sampleInfo').textContent = '真实测试向 ' + info.name + ' 发送内置 6 秒样片' +
+      (supportedRoute() === 'B' ? '的关键帧' : '') + '和提示，可能计费。演示不联网。'
+    byId('terms').textContent = supportedRoute() === 'B'
+      ? '本机 FFmpeg 每两秒抽帧，画面变化时增加采样，最多发送 ' + (vendor === 'anthropic' ? 100 : 120) + ' 张时间码图片和可选的 SRT 转录。' +
+        (vendor === 'anthropic' ? ' 请使用绑定工作区的 Anthropic Developer API Key。' : '')
+      : info.upload ? 'Astra 使用 Files 和 video_read。上传时设一小时到期，结束后立即请求删除。'
+        : 'Google 通过 ' + info.protocol + ' 内联接收完整视频。官方地区清单未列香港。'
+    byId('routeInfo').textContent = compatible
+      ? (mode === 'auto' ? '自动选择 ' : '手动选择 ') + route() + ' · ' + (route() === 'A' ? '发送完整视频及原声' : '仅发送时间码图片与可选转录')
+      : '此模型当前仅接入 ' + supportedRoute() + ' 路线。请手动更改路线或供应商。'
+    byId('routeInfo').classList.toggle('warn', !compatible)
+    if (nativeRoute) byId('modeNote').textContent = compatible
+      ? '本机预览。确认后才会发送给 ' + info.name + '。' : '当前路线不可用。'
+  }
+  for (const button of document.querySelectorAll('[data-route]')) {
+    button.disabled = busy
+    button.setAttribute('aria-pressed', button.dataset.route === mode)
+  }
+  byId('transcriptPanel').hidden = route() !== 'B' || !compatible
+  byId('transcript').disabled = busy
+  byId('protocol').disabled = busy
+  byId('vendor').disabled = busy
+  byId('demo').disabled = busy || !compatible
+  updateTranscript()
+  const model = byId('model').value
+  byId('keyState').textContent = connection.configured ? '本次会话已配置' : '尚未配置'
+  byId('configure').textContent = connection.configured ? '更换 Key' : '配置 Key'
+  byId('clear').hidden = !connection.configured
+  byId('capability').textContent = connection.verified.includes(model)
+    ? '本次会话 · 该模型已通过对应路线样片检查' : '该模型的对应路线尚未验证'
+  for (const id of ['drop','relink','back','offline','model','remove']) byId(id).disabled = busy
+  for (const id of ['native','configure','clear']) byId(id).disabled = busy || !backend
+  byId('probe').disabled = busy || !ready
+  byId('analyze').disabled = busy || !ready || !selected
+  byId('selection').hidden = !selected
+  byId('drop').hidden = nativeRoute && !!selected
+}
+
+function chooseRoute(native) {
+  if (busy) return
+  nativeRoute = native
+  byId('native').setAttribute('aria-pressed', native)
+  byId('offline').setAttribute('aria-pressed', !native)
+  byId('provider').hidden = !native
+  byId('selectionPanel').hidden = !native
+  byId('message').textContent = ''
+  byId('modeNote').textContent = native
+    ? '仅在本机预览。'
+    : '离线模式按时长分配固定样例稿，未分析画面或原声。'
+  if (!native) clearSelection()
+  refreshControls()
+}
+
+function clearSelection() {
+  if (selected) Media.release(selected.source)
+  selected = null
+  byId('transcript').value = ''
+  byId('chosenName').textContent = ''
+  refreshControls()
+}
+
+function setBusy(value, message = '') {
+  busy = value
+  if (value) byId('message').textContent = message
+  refreshControls()
+}
+
+async function post(path, headers = {}, body = null) {
+  let response
+  try {
+    response = await fetch(path, {
+      method: 'POST', body, signal:AbortSignal.timeout(160000),
+      headers:{'X-Provider':vendor, 'X-Studio-Session':session, 'X-Key-Revision':connection.revision, ...headers}
+    })
+  } catch {
+    throw Error('本机服务连接失败或超时。请检查启动窗口；已发出的远端请求结果未知。')
+  }
+  const data = await response.json()
+  if (!response.ok) throw Error(data.error || '请求失败，请刷新工作台。')
+  if (data.revision) connection = {configured:data.configured, revision:data.revision, verified:data.verified}
+  return data
+}
+
+async function configure(action) {
+  if (!backend || busy) return
+  setBusy(true, action === '/configure' ? '请在弹出的 Windows 密码框中输入 Key。' : '')
+  try {
+    const result = await post(action)
+    byId('message').textContent = result.cancelled ? '已取消，保留之前的配置。' : ''
+  } catch (error) {
+    byId('message').textContent = error.message
+  } finally {
+    setBusy(false)
+  }
+}
+
+function setupRoutes() {
+  for (const protocol of new Set(Object.values(providers).map(info => info.protocol))) {
+    byId('protocol').add(new Option(protocol, protocol))
+  }
+  byId('protocol').onchange = loadProtocol
+  byId('vendor').onchange = loadVendor
+  byId('transcript').oninput = updateTranscript
+  for (const button of document.querySelectorAll('[data-route]')) {
+    button.onclick = () => {
+      mode = button.dataset.route
+      byId('message').textContent = ''
+      refreshControls()
+    }
+  }
+  byId('modeLabel').textContent = backend ? '仅在确认后发送' : '请双击 Start.cmd 使用 API'
+  byId('model').onchange = () => {
+    preferences.set(vendor, byId('model').value)
+    byId('message').textContent = ''
+    refreshControls()
+  }
+  byId('offline').onclick = () => chooseRoute(false)
+  byId('native').onclick = () => chooseRoute(true)
+  byId('configure').onclick = () => configure('/configure')
+  byId('clear').onclick = () => configure('/clear')
+  byId('demo').onclick = () => runAnalysis('/demo')
+  byId('probe').onclick = () => runAnalysis('/probe')
+  byId('analyze').onclick = () => runAnalysis('/analyze')
+  byId('remove').onclick = clearSelection
+  chooseRoute(backend)
+  if (backend) loadProtocol()
+}
+
+function sourceLabel(draft) {
+  if (!draft.analysis) return '离线样例'
+  if (!draft.analysis.live) return '本地演示 · 合成样片'
+  return (draft.analysis.protocol ? draft.analysis.protocol + ' · ' : '') + draft.analysis.model + (draft.analysis.probe ? ' · 真实样片测试' : draft.analysis.route === 'B' ? ' · 关键帧' : ' · 原视频')
+}
+
+async function runAnalysis(path) {
+  const own = path === '/analyze'
+  const live = path !== '/demo'
+  if (busy || (own && !selected) || (live && !connection.configured)) return
+  const model = byId('model').value
+  const info = providers[vendor]
+  const method = route()
+  if (method !== supportedRoute()) return
+  const headers = {'X-Model':model, 'X-Route':method}
+  const transcript = own && method === 'B' ? byId('transcript').value.trim() : ''
+  const encoded = new TextEncoder().encode(transcript)
+  if (encoded.length > 32768) {
+    byId('message').textContent = 'SRT 转录请控制在 32 KiB 以内。'
+    return
+  }
+  if (live) {
+    const target = own ? '所选视频“' + selected.file.name + '”' : '内置 6 秒无声三色样片'
+    const payload = method === 'A' ? '完整视频（包括已有原声）' :
+      '本机提取的时间码图片' + (transcript ? '及所填转录' : '，无转录、无原声')
+    const cleanup = vendor === 'openai' && method === 'A' ? '上传后将请求删除，另设一小时到期。' : ''
+    if (!confirm('接收方：' + info.name + ' · ' + model + '\n协议：' + info.protocol + '\n地址：' + destination() + '\n素材：' + target + '\n发送：' +
+        payload + '与分析提示。' + cleanup + '可能产生费用。\n确认本次发送？')) return
+    headers['X-Send-Video'] = vendor + ':' + model + ':' + method + ':' + (own ? 'selected' : 'sample')
+  }
+  setBusy(true, live ? '正在处理 ' + info.name + ' 分析请求…' : '正在运行本地演示…')
+  let source = null
+  try {
+    const file = own ? selected.file : await sampleFile()
+    source = own ? selected.source : await Media.open(file)
+    const duration = Math.floor(source.duration * 1000)
+    if (own) {
+      source.pause()
+      headers['Content-Type'] = /[.]mp4$/i.test(file.name) ? 'video/mp4' : 'video/webm'
+      headers['X-Duration-Ms'] = String(duration)
+    }
+    if (encoded.length) headers['X-Transcript-Length'] = String(encoded.length)
+    const payload = encoded.length ? new Blob([encoded, file]) : file
+    const response = await post(path, headers, own ? payload : null)
+    if (response.provider !== vendor || response.route !== method || response.live !== live || response.model !== model || !response.segments?.length ||
+        Timeline.validate(response.segments, duration).some(Boolean)) {
+      throw Error('响应或时间码异常，未写入草稿。')
+    }
+    const sourceKey = Drafts.key(file, duration)
+    const key = sourceKey + (live ? ':live:' + model + ':' + crypto.randomUUID() : ':demo')
+    let draft
+    if (!live) {
+      try { draft = Drafts.read(key) } catch { /* Drafts.save reports storage failure. */ }
+    }
+    draft ??= {
+      key, sourceKey, name:file.name, duration, segments:response.segments,
+      analysis:{model, live, probe:!own, vendor, protocol:info.protocol, route:method, frames:response.frames, cues:response.cues, warning:response.warning}
+    }
+    if (own) {
+      selected = null
+      byId('transcript').value = ''
+    }
+    showEditor(draft, source)
+    if (path === '/probe') byId('saveStatus').textContent += ' · 真实样片测试通过'
+  } catch (error) {
+    if (!own && source && source !== video) Media.release(source)
+    byId('message').textContent = error.message
+    byId('message').scrollIntoView({block:'nearest'})
+  } finally {
+    setBusy(false)
+  }
+}
+
+async function sampleFile() {
+  const response = await fetch('/sample.mp4')
+  if (!response.ok) throw Error('无法读取内置样片。')
+  return new File([await response.blob()], '三色测试片.mp4', { type:'video/mp4', lastModified:1 })
+}
+
+function save() {
+  const status = byId('saveStatus')
+  try {
+    Drafts.save(project)
+    unsaved = false
+    status.textContent = '草稿已保存在此浏览器'
+  } catch (error) {
+    unsaved = true
+    status.textContent = error.name === 'Error' ? error.message : '无法自动保存，请导出 TXT'
+  }
+  status.classList.toggle('warn', unsaved)
+}
+
+function displayPosition(ms) {
+  position = Math.max(0, Math.min(ms, project.duration))
+  byId('position').textContent = Timeline.stamp(position)
+  byId('cursor').style.left = 'min(' + (position / project.duration * 100) + '%, 100% - 2px)'
+  project.segments.forEach((s, index) => {
+    const active = position >= s.start_ms && position < s.end_ms
+    byId('segments').children[index].classList.toggle('active', active)
+    byId('track').children[index].classList.toggle('active', active)
+  })
+}
+
+function jump(index) {
+  const ms = project.segments[index].start_ms
+  if (video) video.currentTime = ms / 1000
+  displayPosition(ms)
+  byId('segments').children[index].scrollIntoView({block:'nearest'})
+}
+
+function validate() {
+  const errors = Timeline.validate(project.segments, project.duration)
+  const invalid = errors.some(Boolean)
+  project.segments.forEach((s, index) => {
+    const row = byId('segments').children[index]
+    row.querySelector('.error').textContent = errors[index]
+    row.querySelector('.jump').disabled = invalid
+    const block = byId('track').children[index]
+    block.hidden = invalid
+    block.style.left = (s.start_ms / project.duration * 100) + '%'
+    block.style.width = ((s.end_ms - s.start_ms) / project.duration * 100) + '%'
+  })
+  const empty = !project.segments.some(s => s.narration.trim())
+  byId('validation').textContent = invalid ? '请修正标出的时间码后再导出。' :
+    empty ? '请至少填写一段解说稿。' : ''
+  byId('export').disabled = invalid || empty
+  displayPosition(position)
+  return !invalid
+}
+
+function edit() {
+  project.segments.forEach((segment, index) => {
+    const row = byId('segments').children[index]
+    for (const field of row.querySelectorAll('input')) {
+      segment[field.dataset.key] = Timeline.parse(field.value.trim())
+    }
+    segment.narration = row.querySelector('textarea').value
+  })
+  if (validate()) {
+    save()
+  } else {
+    unsaved = true
+    byId('saveStatus').classList.add('warn')
+    byId('saveStatus').textContent = '时间码有误，当前修改未保存'
+  }
+}
+
+function attachVideo(source) {
+  if (video) video.ontimeupdate = video.onerror = null
+  Media.release(video)
+  video = source
+  byId('relink').hidden = !!video
+  if (video) {
+    byId('previewSlot').append(video)
+    video.ontimeupdate = () => displayPosition(Math.floor(video.currentTime * 1000))
+    video.onerror = () => {
+      byId('message').textContent = '视频播放中断，文稿仍可编辑。'
+      byId('relink').hidden = false
+    }
+  }
+}
+
+function showEditor(draft, source) {
+  selected?.source.pause()
+  project = draft
+  position = 0
+  byId('message').textContent = ''
+  byId('sourceName').textContent = project.name
+  byId('sourceInfo').textContent = sourceLabel(project) + ' · ' + (project.analysis?.live
+    ? project.analysis.model + ' 生成，请复核画面和时间码。'
+    : '固定模拟响应，未分析画面或原声。') + ' 点击片段可定位视频。'
+  const analysis = project.analysis
+  byId('warning').textContent = analysis?.warning || ''
+  if (analysis?.live && analysis.route === 'B') {
+    byId('sourceInfo').textContent = (providers[analysis.vendor]?.name || 'DeepSeek') + ' · ' + analysis.model + ' · ' + analysis.frames + ' 张时间码图片 · ' +
+      (analysis.cues ? '参考了 ' + analysis.cues + ' 条用户转录，未直接接收音频。' : '未附转录，未分析原声。')
+  }
+  byId('relink').textContent = project.analysis?.probe ? '恢复合成样片' : '重新选择原视频'
+  byId('total').textContent = Timeline.stamp(project.duration)
+  byId('home').hidden = true
+  byId('editor').hidden = false
+  attachVideo(source)
+  byId('segments').replaceChildren()
+  byId('track').replaceChildren()
+  project.segments.forEach((segment, i) => {
+    const row = byId('segmentTemplate').content.firstElementChild.cloneNode(true)
+    const label = '片段 ' + (i + 1)
+    const button = row.querySelector('.jump')
+    button.textContent = label
+    button.onclick = () => jump(i)
+    for (const field of row.querySelectorAll('input')) {
+      field.value = (segment[field.dataset.key] / 1000).toFixed(3)
+    }
+    const summary = row.querySelector('.summary')
+    if (segment.visual_summary) {
+      summary.hidden = false
+      summary.textContent = (segment.review_flag ? '需复核 · ' : '') + segment.visual_summary
+    }
+    const text = row.querySelector('textarea')
+    text.value = segment.narration
+    text.setAttribute('aria-label', label + ' 文稿')
+    byId('segments').append(row)
+    const block = document.createElement('button')
+    block.textContent = i + 1
+    block.title = '定位' + label
+    block.onclick = () => jump(i)
+    byId('track').append(block)
+  })
+  const cursor = document.createElement('div')
+  cursor.id = 'cursor'
+  byId('track').append(cursor)
+  validate()
+  byId('saveStatus').classList.remove('warn')
+  byId('saveStatus').textContent = '已恢复本地草稿'
+  if (!project.version) save()
+  window.scrollTo(0, 0)
+}
+
+function showHome() {
+  if (busy || (unsaved && !confirm('有未保存的修改。确定放弃这些修改并返回首页？'))) return
+  attachVideo(null)
+  project = null
+  unsaved = false
+  byId('message').textContent = ''
+  byId('editor').hidden = true
+  byId('home').hidden = false
+  const history = byId('history')
+  history.replaceChildren()
+  try {
+    const drafts = Drafts.all()
+    if (!drafts.length) history.textContent = '导入视频后，你的第一份文稿会出现在这里。'
+    for (const draft of drafts) {
+      const item = document.createElement('button')
+      item.className = 'recent'
+      const title = document.createElement('strong')
+      title.textContent = draft.name + ' · ' + sourceLabel(draft)
+      const date = document.createElement('small')
+      date.className = 'push'
+      date.textContent = new Date(draft.modified).toLocaleString('zh-CN')
+      item.append(title, date)
+      item.onclick = () => {
+        if (!busy) showEditor(Drafts.read(draft.key) || draft, null)
+      }
+      history.append(item)
+    }
+  } catch {
+    history.textContent = '本地草稿读取失败，完成后请及时导出文字稿。'
+  }
+}
+
+async function importFile(file, probe = false) {
+  if ((!file && !probe) || busy) return
+  setBusy(true, '正在读取本地视频…')
+  let source
+  try {
+    if (probe) file = await sampleFile()
+    const preparing = !project && nativeRoute
+    if (preparing && (!/[.](mp4|webm)$/i.test(file.name) || !file.size || file.size > maxBytes)) {
+      throw Error('不支持此输入，请选择 12 MiB 以内的 MP4 或 WebM。')
+    }
+    source = await Media.open(file)
+    const duration = Math.floor(source.duration * 1000)
+    const key = Drafts.key(file, duration)
+    if (project) {
+      if (key !== (project.sourceKey || project.key)) throw Error('文件与文稿不匹配，请选择原视频。')
+      attachVideo(source)
+      video.currentTime = position / 1000
+    } else if (preparing) {
+      if (source.duration > 60) throw Error('视频超过本版 60 秒上限，请选择较短的视频。')
+      clearSelection()
+      selected = {file, source}
+      byId('localPreview').append(source)
+      byId('chosenName').textContent = file.name + ' · ' + Timeline.stamp(duration)
+    } else {
+      let draft
+      try { draft = Drafts.read(key) } catch { /* Saving will report unavailable storage. */ }
+      showEditor(draft || {key, name:file.name, duration, segments:MockAnalyzer.analyze(duration)}, source)
+    }
+    byId('message').textContent = ''
+  } catch (error) {
+    if (source && source !== video && source !== selected?.source) Media.release(source)
+    byId('message').textContent = error.message
+  } finally {
+    setBusy(false)
+  }
+}
+
+byId('theme').onclick = () => {
+  byId('theme').textContent = document.body.classList.toggle('dark') ? '日间模式' : '夜间模式'
+}
+byId('back').onclick = showHome
+byId('segments').oninput = edit
+byId('export').onclick = () => {
+  if (validate() && !byId('export').disabled) Transcript.download(project)
+}
+byId('drop').onclick = () => byId('file').click()
+byId('relink').onclick = () => project.analysis?.probe ? importFile(null, true) : byId('file').click()
+byId('file').onchange = event => {
+  const file = event.target.files[0]
+  event.target.value = ''
+  importFile(file)
+}
+window.addEventListener('dragover', event => event.preventDefault())
+window.addEventListener('drop', event => event.preventDefault())
+byId('drop').ondragover = () => byId('drop').classList.add('drag')
+byId('drop').ondragleave = () => byId('drop').classList.remove('drag')
+byId('drop').ondrop = event => {
+  byId('drop').classList.remove('drag')
+  if (event.dataTransfer.files.length !== 1) {
+    byId('message').textContent = '请一次导入一个视频。'
+    return
+  }
+  importFile(event.dataTransfer.files[0])
+}
+window.addEventListener('beforeunload', event => {
+  if (unsaved) {
+    event.preventDefault()
+    event.returnValue = true
+  }
+})
+showHome()
+setupRoutes()
+</script>
+</body>
+</html>
