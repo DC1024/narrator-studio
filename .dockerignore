@@ -1,0 +1,5 @@
+**
+!dist/
+dist/*
+!dist/narrator-studio.deb
+!dist/SHA256SUMS

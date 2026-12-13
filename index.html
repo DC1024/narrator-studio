@@ -186,7 +186,7 @@ select { font:inherit; background:var(--panel); color:var(--ink); padding:8px; b
               <button id="configure">配置 Key</button>
               <button id="clear" hidden>清除 Key</button>
             </div>
-            <small>在 Windows 密码框中输入。仅供当前协议和供应商使用，保存在本机后端内存中，退出服务即清除。</small>
+            <small id="credentialHelp">在 Windows 密码框中输入。仅供当前协议和供应商使用，保存在本机后端内存中，退出服务即清除。</small>
           </div>
           <div class="setting">
             <strong>连接与视频能力</strong>
@@ -416,6 +416,7 @@ let unsaved = false
 let busy = false
 let position = 0
 const session = 'SESSION_PLACEHOLDER'
+const fileKeys = 'KEY_SOURCE_PLACEHOLDER' === 'file'
 const backend = location.protocol === 'http:' && location.hostname === '127.0.0.1'
 const providers = backend ? JSON.parse('MODELS_PLACEHOLDER') : {}
 let vendor = 'generate'
@@ -490,7 +491,13 @@ function refreshControls() {
   updateTranscript()
   const model = byId('model').value
   byId('keyState').textContent = connection.configured ? '本次会话已配置' : '尚未配置'
-  byId('configure').textContent = connection.configured ? '更换 Key' : '配置 Key'
+  if (fileKeys) {
+    byId('credentialHelp').textContent = '点击后从后端 NARRATOR_KEYS_DIR 读取 ' + vendor +
+      '.key（权限 0600）。清除仅移除本次会话的密钥，原文件保留。'
+  }
+  byId('configure').textContent = fileKeys
+    ? (connection.configured ? '重新载入 Key' : '从文件载入 Key')
+    : (connection.configured ? '更换 Key' : '配置 Key')
   byId('clear').hidden = !connection.configured
   byId('capability').textContent = connection.verified.includes(model)
     ? '本次会话 · 该模型已通过对应路线样片检查' : '该模型的对应路线尚未验证'
@@ -549,7 +556,7 @@ async function post(path, headers = {}, body = null) {
 
 async function configure(action) {
   if (!backend || busy) return
-  setBusy(true, action === '/configure' ? '请在弹出的 Windows 密码框中输入 Key。' : '')
+  setBusy(true, action === '/configure' ? (fileKeys ? '正在读取本机密钥文件。' : '请在弹出的 Windows 密码框中输入 Key。') : '')
   try {
     const result = await post(action)
     byId('message').textContent = result.cancelled ? '已取消，保留之前的配置。' : ''

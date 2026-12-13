@@ -15,6 +15,7 @@ export function createStudio(port, { ask = promptForKey, send = fetch } = {}) {
   const session = randomUUID()
   const html = template.replace('SESSION_PLACEHOLDER', session)
     .replace('MODELS_PLACEHOLDER', JSON.stringify(providers))
+    .replace('KEY_SOURCE_PLACEHOLDER', process.platform === 'linux' ? 'file' : 'dialog')
     .replace('LIMIT_PLACEHOLDER', String(maxBytes))
   const accounts = new Map(Object.keys(providers).map(id => [
     id, { revision:randomUUID(), transport:null, verified:new Set() }
@@ -31,6 +32,7 @@ export function createStudio(port, { ask = promptForKey, send = fetch } = {}) {
       res.end(JSON.stringify(value))
     }
     if (req.headers.host !== host) return json(403, {})
+    if (req.method === 'GET' && req.url === '/healthz') return json(200, {ok:true})
     if (req.method === 'GET' && req.url === '/') {
       res.writeHead(200, {'Content-Type':'text/html; charset=utf-8'})
       return res.end(html)
@@ -63,7 +65,7 @@ export function createStudio(port, { ask = promptForKey, send = fetch } = {}) {
       if (req.url === '/configure' || req.url === '/clear') {
         let next = null
         if (req.url === '/configure') {
-          const value = await ask(info.name, info.protocol)
+          const value = await ask(info.name, info.protocol, provider)
           if (!value) return json(200, {...state(), cancelled:true})
           if (!/^[!-~]{1,512}$/.test(value)) return json(400, {error:'密钥含有无效字符。'})
           next = connect(provider, value, send)
@@ -122,7 +124,10 @@ export function createStudio(port, { ask = promptForKey, send = fetch } = {}) {
       json(200, {...result, live:!demo, model, route, ...state()})
     } catch (error) {
       if (error instanceof AnalysisError) return json(502, {kind:error.kind, error:error.message})
-      json(500, {error:req.url === '/configure' ? '本机密钥窗口已超时或无法打开。' : '本机处理失败，已保留原稿。'})
+      const keyError = process.platform === 'linux'
+        ? '无法载入密钥。请检查 NARRATOR_KEYS_DIR、文件所有者和 0600 权限。'
+        : '本机密钥窗口已超时或无法打开。'
+      json(500, {error:req.url === '/configure' ? keyError : '本机处理失败，已保留原稿。'})
     } finally {
       running = false
     }

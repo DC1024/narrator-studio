@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { constants } from 'node:fs'
+import { open } from 'node:fs/promises'
+import { isAbsolute, join } from 'node:path'
 
 const run = promisify(execFile)
 
@@ -36,7 +39,27 @@ if ($window.ShowDialog() -eq $true) {
 $secret.Clear()
 `
 
-export async function promptForKey(name, protocol) {
+// Linux: no automatic discovery. The operator opts in with a directory path.
+// The HTTP caller can only choose an existing profile, never a file path.
+async function readProfileKey(profile) {
+  const dir = process.env.NARRATOR_KEYS_DIR
+  if (!dir || !isAbsolute(dir) || !/^[a-z]+$/.test(profile)) throw Error('No key directory')
+  const file = await open(join(dir, profile + '.key'),
+    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+  try {
+    const stat = await file.stat()
+    if (!stat.isFile() || stat.uid !== process.getuid() || (stat.mode & 0o077) ||
+        stat.size < 1 || stat.size > 514) throw Error('Invalid key file')
+    const key = (await file.readFile('utf8')).trim()
+    if (!key) throw Error('Empty key file')
+    return key
+  } finally {
+    await file.close()
+  }
+}
+
+export async function promptForKey(name, protocol, profile) {
+  if (process.platform === 'linux') return readProfileKey(profile)
   if (!['Google Gemini', 'OpenAI', 'DeepSeek', 'Anthropic'].includes(name)) throw Error('Unknown provider')
   if (!/^[A-Za-z ·]{1,42}$/.test(protocol)) throw Error('Unknown protocol')
   const dialog = command.replace('Google Gemini', name + ' / ' + protocol).replace('配置 Gemini API Key', '配置 ' + name + ' API Key')
