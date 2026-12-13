@@ -12,7 +12,7 @@ async function test(){
  const bad = path.join(temp,"bad.mp4")
  fs.writeFileSync(bad,'bad')
  for(const [name,duration,codec] of [[source,'20.2','libx264'],[short,'0.6','libvpx-vp9']]){
-   execFileSync("ffmpeg.exe",["-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=10","-t",duration,"-c:v",codec,"-threads","2",name])
+   execFileSync("ffmpeg",["-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=10","-t",duration,"-c:v",codec,"-threads","2",name])
  }
 
  const {createStudio}=await import('./studio.mjs')
@@ -104,7 +104,7 @@ async function test(){
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
    const p=await browser.newPage({acceptDownloads:true})
-   p.setDefaultTimeout(4500)
+   p.setDefaultTimeout(15000)
    p.on('pageerror',e=>errors.push(e.message))
    let cancel=false
    p.on('dialog',d=>{

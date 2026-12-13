@@ -20,7 +20,7 @@ export async function extractFrames(bytes, mime, duration) {
       "select='isnan(prev_selected_t)+gte(t-prev_selected_t,2)+gte(t-prev_selected_t,0.5)*gt(scene,0.22)'",
       'showinfo'
     ].join(',')
-    const {stderr} = await run('ffmpeg.exe', [
+    const {stderr} = await run('ffmpeg', [
       '-nostdin','-hide_banner','-nostats','-protocol_whitelist','file',
       '-f', mime === 'video/mp4' ? 'mov' : 'matroska','-threads','2','-i','source',
       '-map','0:v:0','-an','-sn','-dn','-t','60','-vf',filter,'-fps_mode','vfr',
